@@ -27,7 +27,7 @@ from .operations import AddonQueryOp
 from .utils import show_dialog
 
 # is_on_anki and launch_deck_id only apply to the page shown inside Anki. try_again makes the
-# page retry a failed Search on load, so opening the URL elsewhere would start a Search.
+# page retry the viewed Search on load if it failed, so the browser would retry it too.
 _QUERY_PARAMS_TO_DROP = {"is_on_anki", "launch_deck_id", "try_again"}
 
 # History "View" on a Search from another deck loads that deck's smart-search-embed page,
