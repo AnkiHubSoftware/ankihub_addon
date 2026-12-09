@@ -142,6 +142,7 @@ from ankihub.gui.errors import (
     upload_logs_in_background,
 )
 from ankihub.gui.exceptions import DeckDownloadAndInstallError
+from ankihub.gui.flashcard_selector_dialog import _non_embed_url_for
 from ankihub.gui.media_sync import (
     MediaSyncProgressDialog,
     MediaSyncStatus,
@@ -6824,3 +6825,37 @@ class TestIntercom:
                 checkbox for checkbox in config_window.findChildren(QCheckBox) if checkbox.text() == "Support button"
             ]
             assert support_checkboxes == []
+
+
+@pytest.mark.parametrize(
+    "embed_url, expected",
+    [
+        (
+            "{app_url}/ai/deck-a/flashcard-selector-embed/?is_on_anki=true",
+            "{app_url}/ai/deck-a/flashcard-selector/",
+        ),
+        # A Search from another deck, viewed from History in the dialog opened for deck-a.
+        (
+            "{app_url}/ai/deck-b/smart-search-embed/42/?is_on_anki=true&launch_deck_id=deck-a&activeSearch=42",
+            "{app_url}/ai/deck-b/smart-search/42/?activeSearch=42",
+        ),
+        (
+            "{app_url}/ai/deck-b/smart-search-embed/42/?is_on_anki=true&try_again=1",
+            "{app_url}/ai/deck-b/smart-search/42/",
+        ),
+        # Kept params pass through unchanged, without being decoded and re-encoded.
+        (
+            "{app_url}/ai/deck-b/smart-search-embed/42/?x=%FF&q=a+b&is_on_anki=true",
+            "{app_url}/ai/deck-b/smart-search/42/?x=%FF&q=a+b",
+        ),
+        ("{app_url}/ai/deck-b/study-aids/", None),
+        ("{app_url}/ai/deck-b/flashcard-selector-embedded/", None),
+        ("https://example.com/ai/deck-b/smart-search-embed/42/", None),
+        ("", None),
+    ],
+)
+def test_non_embed_url_for(embed_url: str, expected: Optional[str]) -> None:
+    app_url = config.app_url
+    assert _non_embed_url_for(embed_url.format(app_url=app_url)) == (
+        expected.format(app_url=app_url) if expected else None
+    )

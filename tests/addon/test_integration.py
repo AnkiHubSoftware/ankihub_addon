@@ -9720,6 +9720,29 @@ class TestFlashCardSelector:
             # The dialog stays open so the user doesn't lose their search when they come back.
             assert dialog.isVisible()
 
+    def test_view_in_web_browser_button_after_viewing_a_search_from_another_deck(
+        self,
+        anki_session_with_addon_data: AnkiSession,
+        mocker: MockerFixture,
+        next_deterministic_uuid: Callable[[], uuid.UUID],
+    ):
+        with anki_session_with_addon_data.profile_loaded():
+            mocker.patch.object(config, "token", return_value="test_token")
+
+            launch_did = next_deterministic_uuid()
+            other_did = next_deterministic_uuid()
+            dialog = FlashCardSelectorDialog.display_for_ah_did(ah_did=launch_did, parent=aqt.mw)
+
+            current_url = (
+                f"{config.app_url}/ai/{other_did}/smart-search-embed/42/?is_on_anki=true&launch_deck_id={launch_did}"
+            )
+            mocker.patch.object(dialog.web, "url", return_value=QUrl(current_url))
+            open_link_mock = mocker.patch("ankihub.gui.webview.openLink")
+
+            dialog.view_in_web_browser_button.click()
+
+            open_link_mock.assert_called_once_with(f"{config.app_url}/ai/{other_did}/smart-search/42/")
+
     @pytest.mark.sequential
     def test_sync_notes_actions(
         self,
