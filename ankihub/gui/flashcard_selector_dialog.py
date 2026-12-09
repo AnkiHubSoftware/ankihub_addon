@@ -1,5 +1,7 @@
+import re
 import uuid
 from typing import Any, Optional
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 import aqt
@@ -23,6 +25,36 @@ from ..settings import (
 from ..user_state import check_user_feature_access
 from .operations import AddonQueryOp
 from .utils import show_dialog
+
+# Query params the web app reads only when the page is shown inside Anki.
+ADDON_ONLY_QUERY_PARAMS = {"is_on_anki", "launch_deck_id"}
+
+# The web app pages the dialog navigates between. History "View" on a Search from another
+# deck loads that deck's smart-search-embed page, so the deck in the URL can differ from
+# the deck the dialog was opened for.
+EMBED_PATH_RE = re.compile(r"(?P<prefix>/ai/[^/]+/)(?P<page>flashcard-selector|smart-search)-embed(?P<rest>/.*)?")
+
+
+def non_embed_url_for(embed_url: str) -> Optional[str]:
+    """Return the web browser URL for an embedded web app page, or None if it isn't one."""
+    url = urlsplit(embed_url)
+    app_url = urlsplit(config.app_url)
+    if (url.scheme, url.netloc) != (app_url.scheme, app_url.netloc):
+        return None
+
+    match = EMBED_PATH_RE.fullmatch(url.path)
+    if not match:
+        return None
+
+    path = f"{match['prefix']}{match['page']}{match['rest'] or ''}"
+    query = urlencode(
+        [
+            (key, value)
+            for key, value in parse_qsl(url.query, keep_blank_values=True)
+            if key not in ADDON_ONLY_QUERY_PARAMS
+        ]
+    )
+    return urlunsplit((url.scheme, url.netloc, path, query, ""))
 
 
 class FlashCardSelectorDialog(AnkiHubWebViewDialog):
@@ -63,7 +95,7 @@ class FlashCardSelectorDialog(AnkiHubWebViewDialog):
         return url_flashcard_selector_embed(self.ah_did)
 
     def _get_non_embed_url(self) -> str:
-        return url_flashcard_selector(self.ah_did)
+        return non_embed_url_for(self.web.url().toString()) or url_flashcard_selector(self.ah_did)
 
 
 UPSELL_SOURCE_TRIAL_ENDED = "trial_ended"
