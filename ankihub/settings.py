@@ -23,6 +23,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from shutil import copyfile, move, rmtree
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
 import aqt
 import requests
@@ -1298,6 +1299,32 @@ url_flashcard_selector_embed = lambda deck_id: f"{config.app_url}/ai/{deck_id}/f
 url_plans_page = lambda: f"{config.app_url}/memberships/plans/"  # noqa: E731
 url_mh_integrations_preview = lambda resource_slug: f"{config.app_url}/integrations/mcgraw-hill/preview/{resource_slug}"  # noqa: E731
 url_login = lambda: f"{config.app_url}/accounts/login"  # noqa: E731
+
+
+# is_on_anki and launch_deck_id only apply to the page shown inside Anki. try_again makes the
+# page retry the viewed Search on load if it failed, so the browser would retry it too.
+_EMBED_QUERY_PARAMS_TO_DROP = {"is_on_anki", "launch_deck_id", "try_again"}
+
+_EMBED_PATH_RE = re.compile(r"(?P<prefix>/ai/[^/]+/)(?P<page>flashcard-selector|smart-search)-embed(?P<rest>/.*)?")
+
+
+def url_non_embed_for(embed_url: str) -> Optional[str]:
+    """Return the web browser URL for an embedded Smart Search page, or None if it isn't one."""
+    url = urlsplit(embed_url)
+    app_url = urlsplit(config.app_url)
+    if (url.scheme, url.netloc) != (app_url.scheme, app_url.netloc):
+        return None
+
+    match = _EMBED_PATH_RE.fullmatch(url.path)
+    if not match:
+        return None
+
+    path = f"{match['prefix']}{match['page']}{match['rest'] or ''}"
+    query = "&".join(
+        param for param in url.query.split("&") if param and param.split("=", 1)[0] not in _EMBED_QUERY_PARAMS_TO_DROP
+    )
+    return urlunsplit((url.scheme, url.netloc, path, query, ""))
+
 
 ANKIHUB_NOTE_TYPE_FIELD_NAME = "ankihub_id"
 ADDON_PACKAGE = __name__.split(".")[0]

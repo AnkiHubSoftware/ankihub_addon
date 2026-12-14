@@ -142,7 +142,6 @@ from ankihub.gui.errors import (
     upload_logs_in_background,
 )
 from ankihub.gui.exceptions import DeckDownloadAndInstallError
-from ankihub.gui.flashcard_selector_dialog import _non_embed_url_for
 from ankihub.gui.media_sync import (
     MediaSyncProgressDialog,
     MediaSyncStatus,
@@ -234,6 +233,7 @@ from ankihub.settings import (
     config,
     log_file_path,
     setup_native_ankihub_token_hook,
+    url_non_embed_for,
 )
 from ankihub.user_state import (
     _state,
@@ -6854,8 +6854,8 @@ class TestIntercom:
         ("", None),
     ],
 )
-def test_non_embed_url_for(embed_url: str, expected: Optional[str]) -> None:
+def test_url_non_embed_for(embed_url: str, expected: Optional[str]) -> None:
     app_url = config.app_url
-    assert _non_embed_url_for(embed_url.format(app_url=app_url)) == (
+    assert url_non_embed_for(embed_url.format(app_url=app_url)) == (
         expected.format(app_url=app_url) if expected else None
     )

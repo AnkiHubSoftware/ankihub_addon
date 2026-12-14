@@ -1,11 +1,10 @@
-import re
 import uuid
 from typing import Any, Optional
-from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 import aqt
 from aqt import QDialogButtonBox, sip
+from aqt.qt import QUrl
 from aqt.utils import openLink
 
 from .. import LOGGER
@@ -20,37 +19,12 @@ from ..settings import (
     config,
     url_flashcard_selector,
     url_flashcard_selector_embed,
+    url_non_embed_for,
     url_plans_page,
 )
 from ..user_state import check_user_feature_access
 from .operations import AddonQueryOp
 from .utils import show_dialog
-
-# is_on_anki and launch_deck_id only apply to the page shown inside Anki. try_again makes the
-# page retry the viewed Search on load if it failed, so the browser would retry it too.
-_QUERY_PARAMS_TO_DROP = {"is_on_anki", "launch_deck_id", "try_again"}
-
-# History "View" on a Search from another deck loads that deck's smart-search-embed page,
-# so the deck in the URL can differ from the deck the dialog was opened for.
-_EMBED_PATH_RE = re.compile(r"(?P<prefix>/ai/[^/]+/)(?P<page>flashcard-selector|smart-search)-embed(?P<rest>/.*)?")
-
-
-def _non_embed_url_for(embed_url: str) -> Optional[str]:
-    """Return the web browser URL for an embedded web app page, or None if it isn't one."""
-    url = urlsplit(embed_url)
-    app_url = urlsplit(config.app_url)
-    if (url.scheme, url.netloc) != (app_url.scheme, app_url.netloc):
-        return None
-
-    match = _EMBED_PATH_RE.fullmatch(url.path)
-    if not match:
-        return None
-
-    path = f"{match['prefix']}{match['page']}{match['rest'] or ''}"
-    query = "&".join(
-        param for param in url.query.split("&") if param and param.split("=", 1)[0] not in _QUERY_PARAMS_TO_DROP
-    )
-    return urlunsplit((url.scheme, url.netloc, path, query, ""))
 
 
 class FlashCardSelectorDialog(AnkiHubWebViewDialog):
@@ -91,7 +65,10 @@ class FlashCardSelectorDialog(AnkiHubWebViewDialog):
         return url_flashcard_selector_embed(self.ah_did)
 
     def _get_non_embed_url(self) -> str:
-        return _non_embed_url_for(self.web.url().toString()) or url_flashcard_selector(self.ah_did)
+        # History "View" on a Search from another deck loads that deck's page in this window,
+        # so self.ah_did can be a different deck from the one shown.
+        current_url = self.web.url().toString(QUrl.ComponentFormattingOption.FullyEncoded)
+        return url_non_embed_for(current_url) or url_flashcard_selector(self.ah_did)
 
 
 UPSELL_SOURCE_TRIAL_ENDED = "trial_ended"
