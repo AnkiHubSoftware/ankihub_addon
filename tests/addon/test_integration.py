@@ -9720,6 +9720,43 @@ class TestFlashCardSelector:
             # The dialog stays open so the user doesn't lose their search when they come back.
             assert dialog.isVisible()
 
+    @pytest.mark.parametrize(
+        "current_url, expected_url",
+        [
+            # A Search from another deck, viewed from History. Escapes reach the browser unchanged.
+            (
+                "{app_url}/ai/{other_did}/smart-search-embed/42/?is_on_anki=true&launch_deck_id={launch_did}&q=%C3%A9%20x",
+                "{app_url}/ai/{other_did}/smart-search/42/?q=%C3%A9%20x",
+            ),
+            # A page the mapping doesn't cover falls back to the dialog's own deck.
+            ("https://example.com/ai/x/smart-search-embed/42/", None),
+        ],
+    )
+    def test_view_in_web_browser_button_opens_the_page_being_shown(
+        self,
+        anki_session_with_addon_data: AnkiSession,
+        mocker: MockerFixture,
+        next_deterministic_uuid: Callable[[], uuid.UUID],
+        current_url: str,
+        expected_url: Optional[str],
+    ):
+        with anki_session_with_addon_data.profile_loaded():
+            mocker.patch.object(config, "token", return_value="test_token")
+
+            launch_did = next_deterministic_uuid()
+            other_did = next_deterministic_uuid()
+            dialog = FlashCardSelectorDialog.display_for_ah_did(ah_did=launch_did, parent=aqt.mw)
+
+            urls = dict(app_url=config.app_url, launch_did=launch_did, other_did=other_did)
+            mocker.patch.object(dialog.web, "url", return_value=QUrl(current_url.format(**urls)))
+            open_link_mock = mocker.patch("ankihub.gui.webview.openLink")
+
+            dialog.view_in_web_browser_button.click()
+
+            open_link_mock.assert_called_once_with(
+                expected_url.format(**urls) if expected_url else url_flashcard_selector(launch_did)
+            )
+
     @pytest.mark.sequential
     def test_sync_notes_actions(
         self,

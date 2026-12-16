@@ -4,6 +4,7 @@ from uuid import UUID
 
 import aqt
 from aqt import QDialogButtonBox, sip
+from aqt.qt import QUrl
 from aqt.utils import openLink
 
 from .. import LOGGER
@@ -18,6 +19,7 @@ from ..settings import (
     config,
     url_flashcard_selector,
     url_flashcard_selector_embed,
+    url_non_embed_for,
     url_plans_page,
 )
 from ..user_state import check_user_feature_access
@@ -63,7 +65,10 @@ class FlashCardSelectorDialog(AnkiHubWebViewDialog):
         return url_flashcard_selector_embed(self.ah_did)
 
     def _get_non_embed_url(self) -> str:
-        return url_flashcard_selector(self.ah_did)
+        # History "View" on a Search from another deck loads that deck's page in this window,
+        # so self.ah_did can be a different deck from the one shown.
+        current_url = self.web.url().toString(QUrl.ComponentFormattingOption.FullyEncoded)
+        return url_non_embed_for(current_url) or url_flashcard_selector(self.ah_did)
 
 
 UPSELL_SOURCE_TRIAL_ENDED = "trial_ended"
