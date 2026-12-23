@@ -53,10 +53,7 @@ class FlashCardSelectorDialog(AnkiHubWebViewDialog):
         return cls.dialog
 
     def _setup_ui(self) -> None:
-        if config.get_feature_flags().get("smart_search_revamp", False):
-            self.setWindowTitle("AnkiHub | Smart Search")
-        else:
-            self.setWindowTitle("AnkiHub | Flashcard Selector")
+        self.setWindowTitle("AnkiHub | Smart Search")
         self.resize(1000, 800)
 
         super()._setup_ui()
