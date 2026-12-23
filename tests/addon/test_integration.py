@@ -9392,6 +9392,7 @@ class TestFlashCardSelector:
                 return dialog.isVisible()
 
             qtbot.wait_until(flashcard_selector_opened)
+            assert FlashCardSelectorDialog.dialog.windowTitle() == "AnkiHub | Smart Search"
 
     @pytest.mark.sequential
     def test_clicking_button_twice_shows_existing_dialog_again(
